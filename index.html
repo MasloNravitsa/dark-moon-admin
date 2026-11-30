@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0c0b">
+  <meta name="description" content="Локальный редактор ежедневных выпусков Тёмной Луны">
+  <title>Тёмная Луна — редактор</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="На главную"><span class="brand-mark">☾</span><span>ТЁМНАЯ ЛУНА<small>РЕДАКТОР ВЫПУСКА</small></span></a>
+    <span class="save-state" id="saveState">● Черновик сохранён</span>
+  </header>
+
+  <main id="app">
+    <section class="view active" id="view-home">
+      <p class="eyebrow">ЕЖЕДНЕВНЫЙ ВЫПУСК</p>
+      <h1>Добро пожаловать</h1>
+      <p class="lead">Подготовьте прогнозы, выберите карту и соберите файл публикации.</p>
+      <article class="panel issue-panel">
+        <label class="field-label" for="issueDate">Дата выпуска</label>
+        <input id="issueDate" type="date" required>
+        <div class="rule"></div>
+        <div class="status-line"><span class="moon-dot">✦</span><div><strong id="completionTitle">Черновик выпуска</strong><small id="completionText">Заполнено прогнозов: 0 из 12</small></div></div>
+        <div class="progress"><span id="progressBar"></span></div>
+      </article>
+      <div class="quick-grid">
+        <button class="quick-card" data-go="horoscopes"><span>♎</span><b>Гороскопы</b><small>12 знаков</small></button>
+        <button class="quick-card" data-go="tarot"><span>✧</span><b>Карта дня</b><small>3 аркана</small></button>
+      </div>
+      <button class="primary full" data-go="preview">Проверить выпуск <span>→</span></button>
+    </section>
+
+    <section class="view" id="view-horoscopes">
+      <p class="eyebrow">ЕЖЕДНЕВНЫЙ ВЫПУСК</p><h1>Гороскопы</h1>
+      <p class="lead">Заполните пять блоков для каждого знака.</p>
+      <div class="sign-tabs" id="signTabs" role="tablist" aria-label="Знаки зодиака"></div>
+      <div id="signEditor" class="panel editor-panel"></div>
+      <div class="pager"><button class="secondary" id="previousSign">← Предыдущий</button><button class="secondary" id="nextSign">Следующий →</button></div>
+    </section>
+
+    <section class="view" id="view-tarot">
+      <p class="eyebrow">СИМВОЛ ДНЯ</p><h1>Карта Таро</h1>
+      <p class="lead">Выберите аркан из доступной мини-колоды.</p>
+      <div class="tarot-list" id="tarotList"></div>
+      <div class="panel position-panel">
+        <p class="field-label">Положение карты</p>
+        <div class="segmented" id="positionChoices">
+          <button data-position="upright" class="selected">Прямое</button>
+          <button data-position="reversed">Перевёрнутое</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-preview">
+      <p class="eyebrow">ПЕРЕД ПУБЛИКАЦИЕЙ</p><h1>Предпросмотр</h1>
+      <p class="lead">Проверьте выпуск и скачайте готовый файл.</p>
+      <div class="panel validation-panel" id="validationPanel"></div>
+      <div class="preview-heading"><h2>JSON выпуска</h2><button class="text-button" id="copyJson">Копировать</button></div>
+      <pre class="json-preview" id="jsonPreview"></pre>
+      <button class="primary full" id="exportJson">Скачать current.json <span>↓</span></button>
+      <p class="hint">После скачивания замените <code>content/current.json</code> в GitHub. Панель не публикует данные самостоятельно.</p>
+    </section>
+
+    <section class="view" id="view-history">
+      <p class="eyebrow">ЭТО УСТРОЙСТВО</p><h1>История</h1>
+      <p class="lead">Сохраняйте незавершённые выпуски, переключайтесь между ними и продолжайте позже.</p>
+      <div class="history-actions"><button class="primary full" id="saveSnapshot">Сохранить черновик</button><button class="secondary full" id="newIssue">＋ Новый выпуск</button></div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Разделы редактора">
+    <button class="nav-item active" data-view="home"><span>⌂</span><small>Главная</small></button>
+    <button class="nav-item" data-view="horoscopes"><span>☼</span><small>Гороскопы</small></button>
+    <button class="nav-item" data-view="tarot"><span>✧</span><small>Карта дня</small></button>
+    <button class="nav-item" data-view="preview"><span>◈</span><small>Предпросмотр</small></button>
+    <button class="nav-item" data-view="history"><span>◷</span><small>История</small></button>
+  </nav>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
