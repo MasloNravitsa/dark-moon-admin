@@ -171,3 +171,4 @@
   $('#copyJson').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(makePayload(),null,2));toast('JSON скопирован.');}catch(_e){toast('Копирование недоступно в этом браузере.');}};
   renderSignTabs();renderSignEditor();renderTarot();updateDashboard();renderPreview();
 })();
+
