@@ -56,12 +56,19 @@
 
     <section class="view" id="view-preview">
       <p class="eyebrow">ПЕРЕД ПУБЛИКАЦИЕЙ</p><h1>Предпросмотр</h1>
-      <p class="lead">Проверьте выпуск и скачайте готовый файл.</p>
+      <p class="lead">Проверьте выпуск, скачайте файл или опубликуйте его в репозиторий.</p>
       <div class="panel validation-panel" id="validationPanel"></div>
       <div class="preview-heading"><h2>JSON выпуска</h2><button class="text-button" id="copyJson">Копировать</button></div>
       <pre class="json-preview" id="jsonPreview"></pre>
       <button class="primary full" id="exportJson">Скачать current.json <span>↓</span></button>
-      <p class="hint">После скачивания замените <code>content/current.json</code> в GitHub. Панель не публикует данные самостоятельно.</p>
+      <article class="panel publish-panel">
+        <label class="field-label" for="githubToken">GitHub Personal Access Token</label>
+        <input id="githubToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Вставьте токен перед публикацией">
+        <p class="security-note"><span>◇</span> Токен даёт доступ на запись в выбранный репозиторий. Он хранится только в памяти страницы, не сохраняется и очищается после успешной публикации.</p>
+        <button class="primary full" id="publishGithub">Опубликовать в приложение <span>↗</span></button>
+        <p class="publish-status" id="publishStatus" role="status" aria-live="polite"></p>
+      </article>
+      <p class="hint">Публикация заменит <code>content/current.json</code> в ветке <code>main</code>. Если не хотите использовать токен, скачайте файл и замените его через GitHub вручную.</p>
     </section>
 
     <section class="view" id="view-history">

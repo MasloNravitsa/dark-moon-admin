@@ -19,6 +19,8 @@
   let selectedSign = 0;
   let saveTimer;
   let toastTimer;
+  let githubToken = '';
+  let isPublishing = false;
   const $ = (selector, root=document) => root.querySelector(selector);
   const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   function emptyDraft(){
@@ -78,6 +80,47 @@
   }
   function toast(message){const element=$('#toast');element.textContent=message;element.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>element.classList.remove('show'),2600);}
   function exportJson(){const errors=validate();if(errors.length){switchView('preview');toast('Заполните обязательные поля перед экспортом.');return;}const payload=makePayload(),blob=new Blob([JSON.stringify(payload,null,2)+'\n'],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='current.json';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);saveSnapshot(true);toast('current.json готов. Замените им файл в GitHub.');}
+  const GITHUB_CONTENT_URL='https://api.github.com/repos/MasloNravitsa/dark-moon-content/contents/content/current.json';
+  function setPublishStatus(message,kind=''){$('#publishStatus').textContent=message;$('#publishStatus').className=`publish-status ${kind}`;}
+  function utf8Base64(value){
+    const bytes=new TextEncoder().encode(value);let binary='';
+    for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+    return btoa(binary);
+  }
+  function githubFailureMessage(status,phase){
+    if(status===401)return 'GitHub не принял токен. Проверьте его и попробуйте снова.';
+    if(status===403)return 'Недостаточно прав на запись или GitHub временно ограничил запросы.';
+    if(status===404)return phase==='read'?'Файл или репозиторий не найден либо недоступен этому токену.':'Файл не найден. Сначала создайте content/current.json в ветке main.';
+    if(status===409||status===422)return 'SHA файла изменился или возник конфликт. Обновите страницу и повторите публикацию.';
+    if(status>=500)return 'GitHub временно недоступен. Попробуйте позже.';
+    return 'GitHub отклонил запрос. Проверьте настройки доступа токена.';
+  }
+  async function publishToGithub(){
+    if(isPublishing)return;
+    const errors=validate();
+    if(errors.length){renderPreview();setPublishStatus('Публикация недоступна: сначала исправьте ошибки проверки.','error');return;}
+    const token=githubToken.trim();
+    if(!token){setPublishStatus('Введите GitHub Personal Access Token.','error');$('#githubToken').focus();return;}
+    isPublishing=true;const button=$('#publishGithub'),tokenInput=$('#githubToken');button.disabled=true;tokenInput.disabled=true;button.textContent='Получаем текущую версию…';setPublishStatus('Проверяем файл в GitHub…','busy');
+    let phase='read';const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30_000);
+    try{
+      const headers={Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+      const currentResponse=await fetch(GITHUB_CONTENT_URL,{method:'GET',headers,cache:'no-store',signal:controller.signal});
+      if(!currentResponse.ok)throw Object.assign(new Error('github'),{githubStatus:currentResponse.status,phase});
+      const current=await currentResponse.json();
+      if(typeof current.sha!=='string'||!current.sha)throw Object.assign(new Error('github'),{githubStatus:0,phase});
+      const payload=makePayload(),content=utf8Base64(`${JSON.stringify(payload,null,2)}\n`);
+      phase='write';button.textContent='Публикуем выпуск…';setPublishStatus('Отправляем проверенный JSON в main…','busy');
+      const putResponse=await fetch(GITHUB_CONTENT_URL,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({message:'Update daily horoscope content',content,sha:current.sha,branch:'main'}),signal:controller.signal});
+      if(!putResponse.ok)throw Object.assign(new Error('github'),{githubStatus:putResponse.status,phase});
+      saveSnapshot(true);githubToken='';tokenInput.value='';setPublishStatus('Выпуск опубликован!','');toast('Выпуск опубликован!');
+    }catch(error){
+      const message=error&&typeof error.githubStatus==='number'?(error.githubStatus?githubFailureMessage(error.githubStatus,error.phase):'GitHub вернул неожиданный ответ. Проверьте доступ и повторите попытку.'):'Не удалось связаться с GitHub. Проверьте подключение и попробуйте снова.';
+      setPublishStatus(message,'error');
+    }finally{
+      clearTimeout(timeout);isPublishing=false;button.disabled=false;tokenInput.disabled=false;button.innerHTML='Опубликовать в приложение <span>↗</span>';
+    }
+  }
   function readHistory(){try{const value=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(value)?value:[];}catch(_e){return[];}}
   function saveSnapshot(quiet=false){
     const history=readHistory(),payload=makePayload();
@@ -122,6 +165,8 @@
   $('#previousSign').onclick=()=>{selectedSign=(selectedSign+SIGNS.length-1)%SIGNS.length;renderSignTabs();renderSignEditor();$('#signTabs').querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'center'});};
   $('#nextSign').onclick=()=>{selectedSign=(selectedSign+1)%SIGNS.length;renderSignTabs();renderSignEditor();$('#signTabs').querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'center'});};
   $('#exportJson').onclick=exportJson;$('#saveSnapshot').onclick=()=>{persist();saveSnapshot();};$('#newIssue').onclick=startNewIssue;
+  $('#githubToken').addEventListener('input',event=>{githubToken=event.currentTarget.value;setPublishStatus('');});
+  $('#publishGithub').addEventListener('click',publishToGithub);
   window.addEventListener('pagehide',flushDraft);
   $('#copyJson').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(makePayload(),null,2));toast('JSON скопирован.');}catch(_e){toast('Копирование недоступно в этом браузере.');}};
   renderSignTabs();renderSignEditor();renderTarot();updateDashboard();renderPreview();
