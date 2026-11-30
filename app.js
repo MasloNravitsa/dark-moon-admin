@@ -21,6 +21,7 @@
   let toastTimer;
   let githubToken = '';
   let isPublishing = false;
+  let importCandidate = null;
   const $ = (selector, root=document) => root.querySelector(selector);
   const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   function emptyDraft(){
@@ -80,6 +81,63 @@
   }
   function toast(message){const element=$('#toast');element.textContent=message;element.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>element.classList.remove('show'),2600);}
   function exportJson(){const errors=validate();if(errors.length){switchView('preview');toast('Заполните обязательные поля перед экспортом.');return;}const payload=makePayload(),blob=new Blob([JSON.stringify(payload,null,2)+'\n'],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='current.json';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);saveSnapshot(true);toast('current.json готов. Замените им файл в GitHub.');}
+  function isRecord(value){return value!==null&&typeof value==='object'&&!Array.isArray(value);}
+  function parseImportedRelease(source){
+    let parsed;
+    try{parsed=JSON.parse(source.charCodeAt(0)===0xFEFF?source.slice(1):source);}catch(_error){throw new Error('Файл содержит повреждённый JSON.');}
+    if(!isRecord(parsed))throw new Error('Корень JSON должен быть объектом выпуска.');
+    if(parsed.schema_version!==1)throw new Error('Поддерживается только schema_version: 1.');
+    const date=parsed.publication_date;
+    if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(`${date}T00:00:00Z`))||new Date(`${date}T00:00:00Z`).toISOString().slice(0,10)!==date)throw new Error('Дата publication_date должна быть корректной датой в формате YYYY-MM-DD.');
+    if(!isRecord(parsed.horoscopes))throw new Error('Поле horoscopes должно содержать объект прогнозов.');
+    const knownIds=new Set(SIGNS.map(sign=>sign.id));
+    const unexpectedIds=Object.keys(parsed.horoscopes).filter(id=>!knownIds.has(id));
+    if(unexpectedIds.length)throw new Error(`Неизвестный ID знака: ${unexpectedIds[0]}.`);
+    const values=emptyDraft();values.publication_date=date;
+    SIGNS.forEach(sign=>{
+      if(!Object.prototype.hasOwnProperty.call(parsed.horoscopes,sign.id))return;
+      const forecast=parsed.horoscopes[sign.id];
+      if(!isRecord(forecast))throw new Error(`Прогноз знака «${sign.name}» должен быть объектом.`);
+      FIELDS.forEach(([field,label])=>{
+        if(Object.prototype.hasOwnProperty.call(forecast,field)&&typeof forecast[field]!=='string')throw new Error(`Поле «${label}» у знака «${sign.name}» должно быть текстом.`);
+        values.horoscopes[sign.id][field]=typeof forecast[field]==='string'?forecast[field]:'';
+      });
+    });
+    if(!isRecord(parsed.tarot))throw new Error('Поле tarot должно содержать объект карты дня.');
+    const tarotId=typeof parsed.tarot.id==='string'?parsed.tarot.id:parsed.tarot.card_id;
+    const card=CARDS.find(item=>item.id===tarotId);
+    if(!card)throw new Error('Неизвестный ID карты Таро. Доступны star_xvii, moon_xviii и sun_xix.');
+    if(!['upright','reversed'].includes(parsed.tarot.position))throw new Error('Положение карты должно быть upright или reversed.');
+    values.tarot={id:card.id,position:parsed.tarot.position};
+    const completeCount=SIGNS.filter(sign=>FIELDS.every(([field])=>values.horoscopes[sign.id][field].trim().length>0)).length;
+    return {draft:values,completeCount,card};
+  }
+  function openImportReview(candidate){
+    importCandidate=candidate;
+    $('#importSummary').innerHTML=`<div><strong>Дата выпуска:</strong> ${escapeHtml(candidate.draft.publication_date)}</div><div><strong>Полностью заполнено знаков:</strong> ${candidate.completeCount} из 12</div><div><strong>Карта дня:</strong> ${candidate.card.roman} «${candidate.card.name}», ${candidate.draft.tarot.position==='upright'?'прямое положение':'перевёрнутое положение'}</div><div>Отсутствующие и неполные блоки останутся пустыми и будут доступны для ручного редактирования.</div>`;
+    $('#importStatus').textContent='';$('#importStatus').className='import-status';$('#importBackdrop').hidden=false;$('#importReview').hidden=false;$('#confirmImport').focus();
+  }
+  function closeImportReview(){importCandidate=null;$('#importReview').hidden=true;$('#importBackdrop').hidden=true;$('#importJson').focus();}
+  function readImportFile(file){
+    if(file.size>2*1024*1024)return Promise.reject(new Error('Размер JSON-файла не должен превышать 2 МБ.'));
+    if(typeof file.text==='function')return file.text();
+    return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('Не удалось прочитать файл.'));reader.readAsText(file,'UTF-8');});
+  }
+  async function handleImportFile(file){
+    if(!file)return;
+    try{const text=await readImportFile(file),candidate=parseImportedRelease(text);openImportReview(candidate);}
+    catch(error){$('#importStatus').textContent=error instanceof Error?error.message:'Не удалось прочитать JSON-файл.';$('#importStatus').className='import-status error';}
+    finally{$('#importFile').value='';}
+  }
+  function hasEditableDraft(){
+    const defaults=emptyDraft();
+    return Object.values(draft.horoscopes||{}).some(fields=>Object.values(fields||{}).some(value=>String(value||'').trim()))||draft.publication_date!==defaults.publication_date||draft.tarot.id!==defaults.tarot.id||draft.tarot.position!==defaults.tarot.position;
+  }
+  function confirmImport(){
+    if(!importCandidate)return;
+    if(hasEditableDraft())saveSnapshot(true);
+    draft=importCandidate.draft;closeImportReview();selectedSign=0;renderSignTabs();renderSignEditor();renderTarot();updateDashboard();renderPreview();persist();toast('Выпуск импортирован. Его можно редактировать.');
+  }
   const GITHUB_CONTENT_URL='https://api.github.com/repos/MasloNravitsa/dark-moon-content/contents/content/current.json';
   function setPublishStatus(message,kind=''){$('#publishStatus').textContent=message;$('#publishStatus').className=`publish-status ${kind}`;}
   function utf8Base64(value){
@@ -165,10 +223,15 @@
   $('#previousSign').onclick=()=>{selectedSign=(selectedSign+SIGNS.length-1)%SIGNS.length;renderSignTabs();renderSignEditor();$('#signTabs').querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'center'});};
   $('#nextSign').onclick=()=>{selectedSign=(selectedSign+1)%SIGNS.length;renderSignTabs();renderSignEditor();$('#signTabs').querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'center'});};
   $('#exportJson').onclick=exportJson;$('#saveSnapshot').onclick=()=>{persist();saveSnapshot();};$('#newIssue').onclick=startNewIssue;
+  $('#importJson').addEventListener('click',()=>$('#importFile').click());
+  $('#importFile').addEventListener('change',event=>handleImportFile(event.currentTarget.files?.[0]));
+  $('#cancelImport').addEventListener('click',closeImportReview);
+  $('#importBackdrop').addEventListener('click',closeImportReview);
+  $('#confirmImport').addEventListener('click',confirmImport);
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#importReview').hidden)closeImportReview();});
   $('#githubToken').addEventListener('input',event=>{githubToken=event.currentTarget.value;setPublishStatus('');});
   $('#publishGithub').addEventListener('click',publishToGithub);
   window.addEventListener('pagehide',flushDraft);
   $('#copyJson').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(makePayload(),null,2));toast('JSON скопирован.');}catch(_e){toast('Копирование недоступно в этом браузере.');}};
   renderSignTabs();renderSignEditor();renderTarot();updateDashboard();renderPreview();
 })();
-

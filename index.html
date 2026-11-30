@@ -58,6 +58,16 @@
       <p class="eyebrow">ПЕРЕД ПУБЛИКАЦИЕЙ</p><h1>Предпросмотр</h1>
       <p class="lead">Проверьте выпуск, скачайте файл или опубликуйте его в репозиторий.</p>
       <div class="panel validation-panel" id="validationPanel"></div>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+      <button class="secondary full import-trigger" id="importJson">Импортировать выпуск <span>↑</span></button>
+      <p class="import-status" id="importStatus" role="status" aria-live="polite"></p>
+      <div class="import-backdrop" id="importBackdrop" hidden></div>
+      <section class="panel import-review" id="importReview" hidden role="dialog" aria-modal="true" aria-labelledby="importReviewTitle">
+        <p class="eyebrow">ПРОВЕРЬТЕ ПЕРЕД ЗАГРУЗКОЙ</p>
+        <h2 id="importReviewTitle">Импорт выпуска</h2>
+        <div id="importSummary" class="import-summary"></div>
+        <div class="import-actions"><button class="secondary" id="cancelImport">Отмена</button><button class="primary" id="confirmImport">Загрузить в редактор</button></div>
+      </section>
       <div class="preview-heading"><h2>JSON выпуска</h2><button class="text-button" id="copyJson">Копировать</button></div>
       <pre class="json-preview" id="jsonPreview"></pre>
       <button class="primary full" id="exportJson">Скачать current.json <span>↓</span></button>
