@@ -8,10 +8,31 @@
     ['sagittarius','Стрелец','♐','22 ноября — 21 декабря'],['capricorn','Козерог','♑','22 декабря — 19 января'],['aquarius','Водолей','♒','20 января — 18 февраля'],['pisces','Рыбы','♓','19 февраля — 20 марта']
   ].map(([id,name,symbol,period])=>({id,name,symbol,period}));
   const CARDS = [
-    {id:'star_xvii',name:'Звезда',number:17,roman:'XVII',symbol:'✦'},
-    {id:'moon_xviii',name:'Луна',number:18,roman:'XVIII',symbol:'☾'},
-    {id:'sun_xix',name:'Солнце',number:19,roman:'XIX',symbol:'☼'}
+    {id:'fool',name:'Шут',number:0,roman:'0',symbol:'◇'},
+    {id:'magician',name:'Маг',number:1,roman:'I',symbol:'✧'},
+    {id:'high_priestess',name:'Верховная Жрица',number:2,roman:'II',symbol:'☾'},
+    {id:'empress',name:'Императрица',number:3,roman:'III',symbol:'❀'},
+    {id:'emperor',name:'Император',number:4,roman:'IV',symbol:'♜'},
+    {id:'hierophant',name:'Иерофант',number:5,roman:'V',symbol:'✥'},
+    {id:'lovers',name:'Влюблённые',number:6,roman:'VI',symbol:'♡'},
+    {id:'chariot',name:'Колесница',number:7,roman:'VII',symbol:'⚝'},
+    {id:'strength',name:'Сила',number:8,roman:'VIII',symbol:'♌'},
+    {id:'hermit',name:'Отшельник',number:9,roman:'IX',symbol:'♧'},
+    {id:'wheel_of_fortune',name:'Колесо Фортуны',number:10,roman:'X',symbol:'☸'},
+    {id:'justice',name:'Правосудие',number:11,roman:'XI',symbol:'⚖'},
+    {id:'hanged_man',name:'Повешенный',number:12,roman:'XII',symbol:'⟡'},
+    {id:'death',name:'Смерть',number:13,roman:'XIII',symbol:'☠'},
+    {id:'temperance',name:'Умеренность',number:14,roman:'XIV',symbol:'⚗'},
+    {id:'devil',name:'Дьявол',number:15,roman:'XV',symbol:'♄'},
+    {id:'tower',name:'Башня',number:16,roman:'XVI',symbol:'♜'},
+    {id:'star',name:'Звезда',number:17,roman:'XVII',symbol:'✦'},
+    {id:'moon',name:'Луна',number:18,roman:'XVIII',symbol:'☾'},
+    {id:'sun',name:'Солнце',number:19,roman:'XIX',symbol:'☼'},
+    {id:'judgement',name:'Суд',number:20,roman:'XX',symbol:'♬'},
+    {id:'world',name:'Мир',number:21,roman:'XXI',symbol:'◎'}
   ];
+  const CARD_ID_ALIASES = {star_xvii:'star',moon_xviii:'moon',sun_xix:'sun'};
+  const normalizeCardId = id => typeof id === 'string' ? (CARD_ID_ALIASES[id] || id) : null;
   const FIELDS = [
     ['general','Общий прогноз'],['love','Любовь и отношения'],['work','Работа и дела'],['mood','Настроение'],['advice','Совет дня']
   ];
@@ -26,10 +47,10 @@
   const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   function emptyDraft(){
     const horoscopes = Object.fromEntries(SIGNS.map(sign=>[sign.id,{general:'',love:'',work:'',mood:'',advice:''}]));
-    return {schema_version:1,publication_date:new Date().toISOString().slice(0,10),horoscopes,tarot:{id:'star_xvii',position:'upright'}};
+    return {schema_version:1,publication_date:new Date().toISOString().slice(0,10),horoscopes,tarot:{id:'star',position:'upright'}};
   }
   function loadDraft(){
-    try { const saved=JSON.parse(localStorage.getItem(DRAFT_KEY)); if(saved&&saved.schema_version===1&&saved.horoscopes&&saved.tarot)return {...emptyDraft(),...saved,horoscopes:{...emptyDraft().horoscopes,...saved.horoscopes}}; } catch(_e){}
+    try { const saved=JSON.parse(localStorage.getItem(DRAFT_KEY)); if(saved&&saved.schema_version===1&&saved.horoscopes&&saved.tarot)return {...emptyDraft(),...saved,horoscopes:{...emptyDraft().horoscopes,...saved.horoscopes},tarot:{...emptyDraft().tarot,...saved.tarot,id:normalizeCardId(saved.tarot.id)||saved.tarot.id}}; } catch(_e){}
     return emptyDraft();
   }
   function persist(){
@@ -52,7 +73,7 @@
     $('#signEditor').querySelectorAll('textarea').forEach(area=>area.addEventListener('input',()=>{draft.horoscopes[sign.id][area.dataset.field]=area.value;persist();}));
   }
   function renderTarot(){
-    $('#tarotList').innerHTML=CARDS.map(card=>`<button class="tarot-option ${draft.tarot.id===card.id?'selected':''}" data-card="${card.id}" aria-pressed="${draft.tarot.id===card.id}"><span class="tarot-symbol">${card.symbol}</span><span class="tarot-meta"><b>${card.roman} · ${card.name}</b><small>Аркан мини-колоды</small></span><span class="radio-mark">${draft.tarot.id===card.id?'✓':''}</span></button>`).join('');
+    $('#tarotList').innerHTML=CARDS.map(card=>`<button class="tarot-option ${draft.tarot.id===card.id?'selected':''}" data-card="${card.id}" aria-pressed="${draft.tarot.id===card.id}"><span class="tarot-symbol">${card.symbol}</span><span class="tarot-meta"><b>${card.roman} · ${card.name}</b><small>Старший Аркан</small></span><span class="radio-mark">${draft.tarot.id===card.id?'✓':''}</span></button>`).join('');
     $('#tarotList').querySelectorAll('[data-card]').forEach(button=>button.addEventListener('click',()=>{draft.tarot.id=button.dataset.card;renderTarot();persist();}));
     $('#positionChoices').querySelectorAll('[data-position]').forEach(button=>{button.classList.toggle('selected',button.dataset.position===draft.tarot.position);button.onclick=()=>{draft.tarot.position=button.dataset.position;renderTarot();persist();};});
   }
@@ -63,14 +84,15 @@
   }
   function makePayload(){
     const horoscopes={};SIGNS.forEach(sign=>{const data=draft.horoscopes[sign.id]||{};horoscopes[sign.id]=Object.fromEntries(FIELDS.map(([field])=>[field,(data[field]||'').trim()]));});
-    const card=CARDS.find(item=>item.id===draft.tarot.id);
+    const card=CARDS.find(item=>item.id===normalizeCardId(draft.tarot.id));
     return {schema_version:1,publication_date:draft.publication_date,horoscopes,tarot:card?{id:card.id,name:card.name,number:card.number,position:draft.tarot.position}:null};
   }
   function validate(){
     const errors=[];const date=draft.publication_date;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(`${date}T00:00:00Z`))||new Date(`${date}T00:00:00Z`).toISOString().slice(0,10)!==date)errors.push('Укажите корректную дату публикации.');
     SIGNS.forEach(sign=>FIELDS.forEach(([field,label])=>{if(!draft.horoscopes[sign.id]?.[field]?.trim())errors.push(`${sign.name}: заполните поле «${label}».`);}));
-    if(!CARDS.some(card=>card.id===draft.tarot.id))errors.push('Выберите карту из доступной мини-колоды.');
+    draft.tarot.id=normalizeCardId(draft.tarot.id)||draft.tarot.id;
+    if(!CARDS.some(card=>card.id===draft.tarot.id))errors.push('Выберите карту из колоды Старших Арканов.');
     if(!['upright','reversed'].includes(draft.tarot.position))errors.push('Выберите прямое или перевёрнутое положение карты.');
     return errors;
   }
@@ -105,8 +127,8 @@
     });
     if(!isRecord(parsed.tarot))throw new Error('Поле tarot должно содержать объект карты дня.');
     const tarotId=typeof parsed.tarot.id==='string'?parsed.tarot.id:parsed.tarot.card_id;
-    const card=CARDS.find(item=>item.id===tarotId);
-    if(!card)throw new Error('Неизвестный ID карты Таро. Доступны star_xvii, moon_xviii и sun_xix.');
+    const card=CARDS.find(item=>item.id===normalizeCardId(tarotId));
+    if(!card)throw new Error('Неизвестный ID карты Таро.');
     if(!['upright','reversed'].includes(parsed.tarot.position))throw new Error('Положение карты должно быть upright или reversed.');
     values.tarot={id:card.id,position:parsed.tarot.position};
     const completeCount=SIGNS.filter(sign=>FIELDS.every(([field])=>values.horoscopes[sign.id][field].trim().length>0)).length;
@@ -188,7 +210,7 @@
   }
   function restoreEntry(item){
     if(!item?.payload)return;
-    const defaults=emptyDraft();draft={...defaults,...item.payload,horoscopes:{...defaults.horoscopes,...item.payload.horoscopes},tarot:{...defaults.tarot,...item.payload.tarot}};
+    const defaults=emptyDraft();draft={...defaults,...item.payload,horoscopes:{...defaults.horoscopes,...item.payload.horoscopes},tarot:{...defaults.tarot,...item.payload.tarot,id:normalizeCardId(item.payload.tarot?.id)||item.payload.tarot?.id}};
     selectedSign=0;updateDashboard();renderSignTabs();renderSignEditor();renderTarot();persist();switchView('home');toast('Черновик восстановлен.');
   }
   function renderHistory(){
@@ -197,7 +219,8 @@
     $('#historyList').innerHTML=history.map((entry,index)=>{
       const complete=entry.payload&&isPayloadComplete(entry.payload),status=complete?'Готов к публикации':'Черновик';
       const savedAt=Date.parse(entry.savedAt),time=Number.isNaN(savedAt)?'':new Date(savedAt).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
-      return `<article class="history-card" data-history-index="${index}" tabindex="0" role="button" aria-label="Восстановить выпуск ${escapeHtml(entry.date)}"><header><strong>Выпуск · ${escapeHtml(entry.date||'Без даты')}</strong><span class="draft-status ${complete?'ready':''}">${status}</span></header><time>${escapeHtml(time)}</time><p>${Object.keys(entry.payload?.horoscopes||{}).length} знаков · ${escapeHtml(entry.payload?.tarot?.name||CARDS.find(card=>card.id===entry.payload?.tarot?.id)?.name||'Карта не выбрана')}</p><footer><button data-restore="${index}">Открыть черновик</button><button data-delete="${index}" class="delete-draft">Удалить</button></footer></article>`;
+      const historyCardId=normalizeCardId(entry.payload?.tarot?.id);
+      return `<article class="history-card" data-history-index="${index}" tabindex="0" role="button" aria-label="Восстановить выпуск ${escapeHtml(entry.date)}"><header><strong>Выпуск · ${escapeHtml(entry.date||'Без даты')}</strong><span class="draft-status ${complete?'ready':''}">${status}</span></header><time>${escapeHtml(time)}</time><p>${Object.keys(entry.payload?.horoscopes||{}).length} знаков · ${escapeHtml(entry.payload?.tarot?.name||CARDS.find(card=>card.id===historyCardId)?.name||'Карта не выбрана')}</p><footer><button data-restore="${index}">Открыть черновик</button><button data-delete="${index}" class="delete-draft">Удалить</button></footer></article>`;
     }).join('');
     $('#historyList').querySelectorAll('[data-history-index]').forEach(card=>{
       const open=()=>restoreEntry(readHistory()[Number(card.dataset.historyIndex)]);
@@ -209,7 +232,7 @@
   }
   function isPayloadComplete(payload){
     const date=payload?.publication_date;if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||Number.isNaN(Date.parse(`${date}T00:00:00Z`))||new Date(`${date}T00:00:00Z`).toISOString().slice(0,10)!==date)return false;
-    if(!CARDS.some(card=>card.id===payload?.tarot?.id)||!['upright','reversed'].includes(payload?.tarot?.position))return false;
+    if(!CARDS.some(card=>card.id===normalizeCardId(payload?.tarot?.id))||!['upright','reversed'].includes(payload?.tarot?.position))return false;
     return SIGNS.every(sign=>FIELDS.every(([field])=>typeof payload?.horoscopes?.[sign.id]?.[field]==='string'&&payload.horoscopes[sign.id][field].trim().length>0));
   }
   function startNewIssue(){
